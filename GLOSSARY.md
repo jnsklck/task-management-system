@@ -97,3 +97,16 @@ Shown in the UI as _Wöchentlicher Review_.
 A reminder of a place to collect loose ends from during the Weekly Review, such as the email inbox or the calendar.
 Shown in the UI as _Denkanstoß_.
 _Avoid_: trigger
+
+### Change history
+
+**Change**:
+A saved operation that alters ProductivityPad's data, including an operation that affects several records together.
+
+**Change history**:
+The **Owner**'s record of recent **Changes** and who made them.
+Shown in the UI as _Verlauf_.
+
+**Undo**:
+A **Change** that reverses a selected **Change** from the **Change history** while preserving unrelated work.
+Shown in the UI as _Rückgängig_.
