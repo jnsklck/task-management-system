@@ -6,7 +6,7 @@ Free-account screens, live probes, and email delivery are untested.
 
 ## Recommendation
 
-Start with **Upptime on GitHub** for one external HTTPS uptime check, **Healthchecks.io Hobbyist** for the daily backup, and **Railway Hobby's built-in JSON logs** for Node.js.
+Use **Upptime on GitHub** for the app's external HTTPS uptime check and **Railway Hobby's built-in JSON logs** for Node.js.
 A nominal five-minute uptime check fits the Owner's preference for a small personal app.
 GitHub Actions scheduling is best-effort, and the Owner or an Agent can also encounter downtime when using the app.
 Use a dedicated monitoring repository with GitHub issue emails for outages and recoveries.
@@ -14,9 +14,12 @@ Verify both emails during the launch drill.
 A published status page is optional.
 [Upptime workflows](https://upptime.js.org/docs/triggers/) · [GitHub schedule limits](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) · [GitHub issue email settings](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)
 
-Healthchecks.io applies a fixed UTC schedule and can report a missed backup while the public app still responds normally.
+Automated backup monitoring is deferred for now.
+The backup job verifies each upload as part of the backup itself.
+[How do we create and test-restore the daily off-platform backup?](https://github.com/jnsklck/task-management-system/issues/26#issuecomment-7621112545)
+
 Railway's structured logs cover first-line diagnosis without forwarding application telemetry.
-[Healthchecks.io schedules](https://healthchecks.io/docs/configuring_checks/#cron-schedules) · [Railway logs](https://docs.railway.com/observability/logs)
+[Railway logs](https://docs.railway.com/observability/logs)
 
 With a public Upptime repository on standard GitHub-hosted runners and GitHub issue emails, monitoring subscriptions add **$0 per month**.
 Railway Hobby is $5 per month including the first $5 of Railway usage.
@@ -33,7 +36,7 @@ Probe cadence is the time between scheduled requests.
 Confirmation, recovery checks, and mail delivery add time before the Owner sees an alert.
 [Railway deployment health checks](https://docs.railway.com/deployments/healthchecks) · [Railway public networking](https://docs.railway.com/networking/public-networking)
 
-### HetrixTools Free + Healthchecks.io Hobbyist
+### HetrixTools Free
 
 HetrixTools checks HTTPS every minute from up to four external locations on Free.
 With four locations, the provider retries before declaring a location failed, then confirms an outage when three fail.
@@ -47,10 +50,10 @@ Extra monitor capacity is sold on paid plans.
 
 HetrixTools also documents a native advanced cron heartbeat with a cron expression, time zone, and grace period.
 The public instructions show how to configure it but do not state whether the advanced schedule is included in Free.
-Keep Healthchecks.io for the backup so one monitoring account or provider incident cannot disable both checks.
+A separate backup monitor would let it operate independently of the uptime provider if backup monitoring is added later.
 [HetrixTools advanced cron](https://docs.hetrixtools.com/advanced-cron-job-monitoring/) · [HetrixTools pricing](https://hetrixtools.com/pricing/uptime-monitor/)
 
-### Better Stack personal free + Healthchecks.io Hobbyist
+### Better Stack personal free
 
 Better Stack checks external HTTPS status every three minutes and documents outage confirmation from at least three locations.
 Incident email can go to the Owner as primary responder.
@@ -66,7 +69,7 @@ The 60-day guarantee is advertised separately.
 The public pricing and terms give no fixed expiry or inactivity interval for personal observability.
 [Pricing](https://betterstack.com/pricing#observability) · [Free uptime allowances](https://betterstack.com/docs/uptime/monitoring-start/) · [Terms](https://betterstack.com/terms)
 
-### UptimeRobot Free + Healthchecks.io Hobbyist
+### UptimeRobot Free
 
 UptimeRobot checks HTTPS every five minutes, slower than the target.
 Free confirms most failures using retries from the same region and uses a single successful check to recover.
@@ -80,7 +83,7 @@ Six months without logging in triggers a warning and about two weeks of grace be
 Logging back in restores the account, and the Owner must resume monitors individually.
 [Pricing](https://uptimerobot.com/pricing/) · [Inactivity and recovery](https://help.uptimerobot.com/en/articles/11620927-how-to-delete-your-uptimerobot-account-step-by-step)
 
-### Upptime on GitHub + Healthchecks.io Hobbyist
+### Upptime on GitHub
 
 Upptime can run in a dedicated repository using GitHub Actions for external HTTPS probes, GitHub Issues for incidents, and optional GitHub Pages for a status site.
 Standard hosted runners are free in public repositories.
@@ -104,10 +107,6 @@ Upptime's separate email integration requires an SMTP or transactional email ser
 A public monitoring repository exposes incident issues and stored health-check history, so use only the status-only URL and public operational metadata.
 [GitHub notification settings](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications) · [Upptime incident source](https://raw.githubusercontent.com/upptime/uptime-monitor/v1.44.0/src/update.ts) · [Short incident configuration](https://upptime.js.org/docs/configuration/#skip-delete-issues) · [Email integration](https://upptime.js.org/docs/notifications/#email) · [Incident reports and history](https://upptime.js.org/docs/)
 
-Keep Healthchecks.io for the fixed 03:00 UTC backup cutoff and Railway for application logs.
-Upptime's uptime checks do not receive backup success heartbeats, and a custom GitHub Actions check at 03:00 would be subject to the same scheduling delays.
-[Upptime workflows](https://upptime.js.org/docs/triggers/) · [Healthchecks.io cron monitoring](https://healthchecks.io/docs/monitoring_cron_jobs/) · [Railway logs](https://docs.railway.com/observability/logs)
-
 ### Sentry Developer as a consolidated option
 
 Developer includes one external uptime monitor and one cron monitor at $0, each with a 30-day history.
@@ -124,9 +123,11 @@ Verify first-run activation, the missed check-in threshold and email, and late-p
 Using Sentry for both checks makes them depend on one provider and login.
 [Cron configuration](https://docs.sentry.io/api/crons/create-a-monitor/) · [Completion-only heartbeat](https://docs.sentry.io/platforms/javascript/guides/node/crons/#heartbeat)
 
-## Backup deadline at 03:00 UTC
+## Backup monitoring considered for later
 
-The existing decision schedules the Railway backup at 02:00 UTC every day.
+The Railway backup runs at 02:00 UTC every day.
+The previous proposal was to flag a missed backup at 03:00 UTC.
+The following findings apply if automated backup monitoring is added later.
 Send an empty HTTPS success POST only after the dump is encrypted and S3 Frankfurt acknowledges the upload with the expected SHA-256 checksum.
 An existing object key alone does not establish success.
 If the upload succeeds but the heartbeat remains unconfirmed, check the backup and heartbeat independently before attempting another upload.
@@ -236,9 +237,9 @@ Explore CSV export is Business and Enterprise only, so keep ordinary logs portab
 - **Uptime provider.**
   The provider receives the target URL, public network and timing information, HTTP status, and the Owner's notification email.
   Vendors can inspect response data and some retain failure response bodies or diagnostics.
-  Use an empty status-only response for health and error paths, omit query strings and credentials, and keep any monitor report private.
+  Use an empty status-only response for health and error paths, and omit query strings and credentials from monitor configuration and reports.
   [HetrixTools uptime diagnostics](https://docs.hetrixtools.com/debugging-the-issues-that-caused-your-downtime/) · [HetrixTools privacy](https://hetrixtools.com/privacy-policy/) · [Better Stack incident detail](https://betterstack.com/docs/uptime/working-with-incidents/) · [UptimeRobot probe behavior](https://help.uptimerobot.com/en/articles/11358466-how-to-debug-a-monitor-showing-as-down-in-uptimerobot)
-- **Healthchecks.io.**
+- **Healthchecks.io, if backup monitoring is added later.**
   The service receives the check identity, receipt time, source address, and HTTP client metadata, and it can store bodies if they are sent.
   Use an empty request, a generic check name, and a per-check secret URL stored in the Railway backup service's sealed variables.
   Keep the URL out of output, shell tracing, and commit history.
@@ -259,14 +260,17 @@ Explore CSV export is Business and Enterprise only, so keep ordinary logs portab
 1. Use a disposable public HTTPS target returning `200`, then one brief `503` and one sustained `503`, then restore `200`.
    Verify Upptime opens a GitHub issue on a confirmed outage, adds a recovery comment and closes it when the endpoint returns, and GitHub emails the Owner about both events.
    Compare the probe, incident and inbox times, and make sure short incidents remain in the repository.
-2. With a disposable Healthchecks.io Cron check, first verify that an unarmed check stays New and that commissioning arms the next slot.
+2. Inspect the captured health response, Railway logs, and any enabled third-party error event using synthetic credentials and request data.
+   Confirm the stored payloads exclude those values, the intended account has no spend enabled, and any error email reaches the Owner.
+   Retrieve one retained JSON log record and one sanitized error event if external error tracking is enabled.
+
+### Checks if backup monitoring is added later
+
+1. With a disposable Healthchecks.io Cron check, first verify that an unarmed check stays New and that commissioning arms the next slot.
    On shortened test schedules, simulate an early and a late prior success within two windows, and omit success in the next window for each.
    Both must go Down at the same scheduled cutoff.
    Repeat one complete cycle with the real 02:00 and 03:00 UTC settings before relying on it.
-3. Use synthetic backup data to exercise a skipped start, failed dump, failed encryption, rejected checksum, existing object key, timeout during upload or heartbeat, and a successful same-day retry before the cutoff.
+2. Use synthetic backup data to exercise a skipped start, failed dump, failed encryption, rejected checksum, existing object key, timeout during upload or heartbeat, and a successful same-day retry before the cutoff.
    Verify that only checksum-validated completion produces a heartbeat.
    Test a late completion, a retry crossing 03:00, a previous-day job running the next morning, and a manual run using the test monitor.
    Confirm that the production deadline would stay missed, that the next valid day's run recovers the check, and that reminders behave as expected across consecutive misses.
-4. Inspect the captured health response, ping history, Railway logs, and any enabled third-party error event using synthetic credentials and request data.
-   Confirm the stored payloads exclude those values, the intended account has no spend enabled, and any error email reaches the Owner.
-   Retrieve one retained JSON log record and one sanitized error event if external error tracking is enabled.
