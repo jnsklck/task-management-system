@@ -76,6 +76,32 @@ Six months without logging in triggers a warning and about two weeks of grace be
 Logging back in restores the account, and the Owner must resume monitors individually.
 [Pricing](https://uptimerobot.com/pricing/) · [Inactivity and recovery](https://help.uptimerobot.com/en/articles/11620927-how-to-delete-your-uptimerobot-account-step-by-step)
 
+### Upptime on GitHub + Healthchecks.io Hobbyist
+
+Upptime can run in a dedicated repository using GitHub Actions for external HTTPS probes, GitHub Issues for incidents, and optional GitHub Pages for a status site.
+Standard hosted runners are free in public repositories.
+Private repositories use the plan's Actions allowance and may incur charges or stop running when the budget is reached.
+Upptime estimates about 3,000 Actions minutes per month with its default workflows.
+GitHub also disables scheduled workflows in public repositories after 60 days without repository activity.
+[Upptime setup and estimated usage](https://upptime.js.org/docs/get-started/) · [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) · [Scheduled workflow rules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+The shortest interval for scheduled GitHub Actions is five minutes, and runs can be delayed or dropped when Actions is busy.
+Upptime retries a failing or degraded HTTP check twice in the same run, after waits of two and ten seconds.
+With the default GitHub-hosted probe, those retries run from the same runner, so they confirm persistence from that runner's network.
+Globalping can move the probe to another location, while GitHub Actions still controls the cadence.
+[GitHub Actions scheduling](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) · [Upptime retry source](https://raw.githubusercontent.com/upptime/uptime-monitor/v1.44.0/src/update.ts) · [Globalping configuration](https://upptime.js.org/docs/configuration/#globalping)
+
+Upptime sends both outage and recovery notifications through a configured SMTP or transactional email service.
+The sender account and any email charges are separate from GitHub.
+Keep mail credentials in repository secrets and send only the status-only URL to the monitor.
+A public repository exposes its incident issues and stored health-check history, even if Pages publishing is disabled.
+[Email setup](https://upptime.js.org/docs/notifications/#email) · [Incident reports and history](https://upptime.js.org/docs/)
+
+Upptime is an option if a GitHub-hosted status page and versioned incident history matter enough to accept the five-minute minimum and Actions scheduling delays.
+Keep Healthchecks.io for the fixed 03:00 UTC backup cutoff and Railway for application logs.
+Upptime's uptime checks do not receive backup success heartbeats, and a custom GitHub Actions check at 03:00 would be subject to the same scheduling delays.
+[Upptime workflows](https://upptime.js.org/docs/triggers/) · [Healthchecks.io cron monitoring](https://healthchecks.io/docs/monitoring_cron_jobs/) · [Railway logs](https://docs.railway.com/observability/logs)
+
 ### Sentry Developer as a consolidated option
 
 Developer includes one external uptime monitor and one cron monitor at $0, each with a 30-day history.
