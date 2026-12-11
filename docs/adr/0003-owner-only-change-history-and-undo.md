@@ -33,7 +33,7 @@ Only the Owner can read Change history or use Undo.
 Agents can change the current state through their permitted operations, such as reopening a Done Action, and those operations produce their own attributed Changes.
 The backend enforces the Owner-only boundary, including in MCP tools and tool responses.
 
-In the browser, _Verlauf_ sits beside _Export_ and lists the newest Changes first, with actor, time, summary, filters, and expandable details.
+In the browser, _Verlauf_ is directly accessible from the toolbar and lists the newest Changes first, with actor, time, summary, filters, and expandable details. [How will the Vue rebuild preserve the existing UI and click paths?](https://github.com/jnsklck/task-management-system/issues/28#issuecomment-7623508219)
 Eligible entries offer _Rückgängig_, with a review step for conflicts.
 
 History and Undo expire 30 days after the server commits each Change.
