@@ -18,7 +18,8 @@ _Avoid_: bot, assistant, integration
 ### Actions and Lists
 
 **Action**:
-Anything the Owner has captured to do; it is always on exactly one List.
+Anything the **Owner** has captured to do.
+An **Action** is always on exactly one **List** and can have one **Project** and one **Context**.
 Shown in the UI as _Aktion_.
 _Avoid_: task, item, todo, entry
 
@@ -74,17 +75,18 @@ Shown in the UI as _Fällig_.
 _Avoid_: deadline
 
 **Defer date**:
-The date on which an Action or Project reappears; until then it is hidden from its List.
+The date on which a deferred **Action** or **Project** reappears in its usual view.
 Shown in the UI as _Wiedervorlage_.
 _Avoid_: start date, tickler, reminder, resurface date
 
 **Delegate**:
-The person an Action on Waiting For was handed to.
+The person an **Action** was handed to, if recorded.
 Shown in the UI as _Delegiert an_.
 _Avoid_: assignee
 
 **Delegated on**:
-The date an Action was handed to its Delegate.
+The date the **Owner** handed off an **Action** or began waiting on someone for it.
+It can be recorded without a named **Delegate**.
 Shown in the UI as _Delegiert am_.
 
 ### Review
