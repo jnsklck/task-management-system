@@ -6,18 +6,22 @@ Free-account screens, live probes, and email delivery are untested.
 
 ## Recommendation
 
-Start with **HetrixTools Free** for one external HTTPS monitor, **Healthchecks.io Hobbyist** for the daily backup, and **Railway Hobby's built-in JSON logs** for Node.js.
-HetrixTools documents one-minute checks, confirmation across locations, and both offline and online notifications to the account email.
-Healthchecks.io applies a fixed UTC schedule and can report a missed backup while the public app still responds normally.
-Set a recurring calendar reminder to log in to HetrixTools and Healthchecks.io every two months.
-Add Sentry Developer for sanitized Node.js error events if the Owner needs grouped stack traces and email about errors that leave the health endpoint healthy.
-[HetrixTools pricing](https://hetrixtools.com/pricing/uptime-monitor/) · [HetrixTools notifications](https://docs.hetrixtools.com/alert-only-after-x-minutes-of-downtime/) · [Healthchecks.io schedules](https://healthchecks.io/docs/configuring_checks/#cron-schedules) · [Healthchecks.io inactivity](https://healthchecks.io/docs/faq/) · [Railway logs](https://docs.railway.com/observability/logs) · [Sentry pricing](https://sentry.io/pricing/)
+Start with **Upptime on GitHub** for one external HTTPS uptime check, **Healthchecks.io Hobbyist** for the daily backup, and **Railway Hobby's built-in JSON logs** for Node.js.
+A nominal five-minute uptime check fits the Owner's preference for a small personal app.
+GitHub Actions scheduling is best-effort, and the Owner or an Agent can also encounter downtime when using the app.
+Use a dedicated monitoring repository with GitHub issue emails for outages and recoveries.
+Verify both emails during the launch drill.
+A published status page is optional.
+[Upptime workflows](https://upptime.js.org/docs/triggers/) · [GitHub schedule limits](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) · [GitHub issue email settings](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)
 
-Monitoring subscriptions add **$0 per month** at this scope.
+Healthchecks.io applies a fixed UTC schedule and can report a missed backup while the public app still responds normally.
+Railway's structured logs cover first-line diagnosis without forwarding application telemetry.
+[Healthchecks.io schedules](https://healthchecks.io/docs/configuring_checks/#cron-schedules) · [Railway logs](https://docs.railway.com/observability/logs)
+
+With a public Upptime repository on standard GitHub-hosted runners and GitHub issue emails, monitoring subscriptions add **$0 per month**.
 Railway Hobby is $5 per month including the first $5 of Railway usage.
 The project stays near $5 to $6 overall if Railway usage and the existing S3 backup costs fit the hosting estimate.
-Keep paid monitoring add-ons and paid usage disabled.
-[Railway Hobby pricing](https://docs.railway.com/pricing/plans) · [Backup decision](https://github.com/jnsklck/task-management-system/issues/26#issuecomment-7621112545)
+[GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) · [Railway Hobby pricing](https://docs.railway.com/pricing/plans) · [Backup decision](https://github.com/jnsklck/task-management-system/issues/26#issuecomment-7621112545)
 
 ## External HTTPS monitoring
 
@@ -91,13 +95,15 @@ With the default GitHub-hosted probe, those retries run from the same runner, so
 Globalping can move the probe to another location, while GitHub Actions still controls the cadence.
 [GitHub Actions scheduling](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) · [Upptime retry source](https://raw.githubusercontent.com/upptime/uptime-monitor/v1.44.0/src/update.ts) · [Globalping configuration](https://upptime.js.org/docs/configuration/#globalping)
 
-Upptime sends both outage and recovery notifications through a configured SMTP or transactional email service.
-The sender account and any email charges are separate from GitHub.
-Keep mail credentials in repository secrets and send only the status-only URL to the monitor.
-A public repository exposes its incident issues and stored health-check history, even if Pages publishing is disabled.
-[Email setup](https://upptime.js.org/docs/notifications/#email) · [Incident reports and history](https://upptime.js.org/docs/)
+Use GitHub's built-in email for watched issue activity to keep the setup on GitHub.
+Upptime opens an issue when it detects an outage, then adds a recovery comment and closes the issue when the endpoint returns.
+Watch issues on the dedicated repository, enable GitHub email for watched issue updates, and keep short incidents with `skipDeleteIssues: true`.
+If the workflow authenticates as the Owner with a personal token, account settings for emails about the Owner's own activity also apply.
+Confirm delivery for both workflow-generated events in the test repository.
+Upptime's separate email integration requires an SMTP or transactional email service.
+A public monitoring repository exposes incident issues and stored health-check history, so use only the status-only URL and public operational metadata.
+[GitHub notification settings](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications) · [Upptime incident source](https://raw.githubusercontent.com/upptime/uptime-monitor/v1.44.0/src/update.ts) · [Short incident configuration](https://upptime.js.org/docs/configuration/#skip-delete-issues) · [Email integration](https://upptime.js.org/docs/notifications/#email) · [Incident reports and history](https://upptime.js.org/docs/)
 
-Upptime is an option if a GitHub-hosted status page and versioned incident history matter enough to accept the five-minute minimum and Actions scheduling delays.
 Keep Healthchecks.io for the fixed 03:00 UTC backup cutoff and Railway for application logs.
 Upptime's uptime checks do not receive backup success heartbeats, and a custom GitHub Actions check at 03:00 would be subject to the same scheduling delays.
 [Upptime workflows](https://upptime.js.org/docs/triggers/) · [Healthchecks.io cron monitoring](https://healthchecks.io/docs/monitoring_cron_jobs/) · [Railway logs](https://docs.railway.com/observability/logs)
@@ -251,8 +257,8 @@ Explore CSV export is Business and Enterprise only, so keep ordinary logs portab
 ## Live checks before adoption
 
 1. Use a disposable public HTTPS target returning `200`, then one brief `503` and one sustained `503`, then restore `200`.
-   Check for one email on a confirmed outage and one on recovery at the single Owner address, and compare the probe, incident and inbox times.
-   Verify that the tested integration, locations and interval are available without paid trial features.
+   Verify Upptime opens a GitHub issue on a confirmed outage, adds a recovery comment and closes it when the endpoint returns, and GitHub emails the Owner about both events.
+   Compare the probe, incident and inbox times, and make sure short incidents remain in the repository.
 2. With a disposable Healthchecks.io Cron check, first verify that an unarmed check stays New and that commissioning arms the next slot.
    On shortened test schedules, simulate an early and a late prior success within two windows, and omit success in the next window for each.
    Both must go Down at the same scheduled cutoff.
