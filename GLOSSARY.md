@@ -15,6 +15,10 @@ _Avoid_: user, account
 An AI assistant, such as Claude or ChatGPT, that reads and changes the Owner's data on the Owner's behalf.
 _Avoid_: bot, assistant, integration
 
+**Agent connection**:
+Access the **Owner** grants to an **Agent** and can revoke as a unit.
+When ChatGPT and the dot share a connection, their **Changes** are attributed to ChatGPT.
+
 ### Actions and Lists
 
 **Action**:
