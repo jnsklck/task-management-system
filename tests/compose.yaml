@@ -1,0 +1,35 @@
+services:
+  app:
+    image: ${COMPOSE_PROJECT_NAME}:test
+    ports:
+      - "127.0.0.1:${TEST_PORT}:8080"
+    environment:
+      PORT: 8080
+      NITRO_SSL_CERT:
+      NITRO_SSL_KEY:
+      NUXT_ORIGIN: ${TEST_ORIGIN}
+      DATABASE_URL: postgresql://pad:synthetic-private@db/pad
+    networks: [default, private]
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}:test
+    command: ["node", "database/migrate.ts"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://migrator:synthetic-private-migration@db/pad
+    networks: [private]
+
+  db:
+    image: postgres:18-bookworm@sha256:d61945156bb80d74caf2b77220d826eca2c1bc4e28fc8d9a4b3b7addd490ad3d
+    environment:
+      POSTGRES_PASSWORD: synthetic-private-admin
+      POSTGRES_DB: pad
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "pad"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    networks: [private]
+
+networks:
+  private:
+    internal: true

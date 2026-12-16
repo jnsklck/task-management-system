@@ -6,3 +6,12 @@
 
 # Claude Code subagent worktrees
 .claude/worktrees/
+
+# Local configuration and build output
+.env
+.env.*
+node_modules/
+.nuxt/
+.output/
+test-results/
+playwright-report/
