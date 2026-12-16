@@ -1,7 +1,7 @@
 # ProductivityPad
 
-This first slice serves the client-rendered German Inbox shell and a status-only API.
-The Inbox is an empty shell until Owner access and Action capture land.
+The privately provisioned Owner signs in with a passkey to open the German Inbox.
+The Inbox remains empty until Action capture lands.
 
 ## Verify from a clean checkout
 
@@ -18,6 +18,9 @@ npm test
 On Linux add `--with-deps` to the browser installation command.
 The suite builds the application image, generates a temporary certificate and serves HTTPS on loopback.
 It creates its own PostgreSQL 18 instance on an internal network without publishing a database port.
+Playwright starts with readiness checks and leaves a migrated fixture for Chromium.
+The Owner test uses a virtual authenticator, exercises the private command and public endpoints, and ages the synthetic session to check renewal and expiry.
+Run `npm test -- tests/owner.spec.ts` for this flow and its readiness prerequisites.
 All credentials in `tests/` belong to this disposable fixture.
 The script removes the containers, database volume, certificate and test image tag on exit.
 
@@ -36,7 +39,7 @@ Use service variables at runtime and keep database URLs out of build arguments, 
 | Process | Runtime settings | Command |
 | --- | --- | --- |
 | Pre-deploy | `MIGRATION_DATABASE_URL` using the database owner | `node database/migrate.ts` |
-| App | `PORT`, `NUXT_ORIGIN` (public HTTPS origin), `DATABASE_URL` using the `pad` role | `node index.mjs` (image default) |
+| App | `PORT`, `NUXT_ORIGIN` (stable HTTPS origin without a trailing slash), `BETTER_AUTH_SECRET`, `DATABASE_URL` using the `pad` role | `node index.mjs` (image default) |
 
 Provision separate login roles for the migration owner and the unprivileged app role named `pad`.
 Use standard `postgresql://` URLs to the same database over the private network.
@@ -47,5 +50,29 @@ Existing data migrations require the [backup and maintenance protocol](docs/adr/
 
 Set the health path to `GET /api/ready`.
 Expect HTTP 200 with `{"status":"ready"}` when the schema matches and HTTP 503 with `{"status":"unavailable"}` during maintenance or loss of readiness.
-Check `/api/openapi.json` and the German shell on the same origin.
+Check `/api/openapi.json` and the German sign-in screen on the same origin.
 For each deployment compare the platform's deployed SHA with the tested commit.
+
+## Enroll the Owner
+
+Set a persistent, randomly generated `BETTER_AUTH_SECRET` (for example from `openssl rand -hex 32`) in the app's private runtime variables.
+Use the final Owner-controlled HTTPS domain from the first enrollment and preserve its Host header at the proxy.
+WebAuthn uses that hostname as its relying party ID.
+
+1. After migration, open a private interactive shell in the image with the migration role's `MIGRATION_DATABASE_URL`.
+   Run `node database/provision-owner.ts` once.
+   Keep the printed setup code out of logs, CI and shell history.
+2. Open the configured origin, select **Erste Einrichtung**, paste the code into **Einrichtungscode** and select **Passkey erstellen**.
+   Confirm on a device that supports discoverable passkeys and user verification.
+   The authenticator retains the private key.
+3. Check that **Eingang** opens, use **Abmelden**, then select **Mit Passkey anmelden** to sign in again.
+
+Only a hash of the setup code is stored.
+The code expires after ten minutes and stops working as soon as the first passkey is registered.
+If an unused code expires, repeat the private command for the same Owner.
+It cannot create a second Owner or replace a registered credential.
+Backup passkey enrollment and lost-device recovery are separate launch prerequisites.
+
+The browser holds a secure HTTP-only cookie.
+Authenticated API access renews the PostgreSQL session and cookie for 90 days.
+`GET /api/owner` returns the Owner ID and expiration while signed in and HTTP 401 otherwise.

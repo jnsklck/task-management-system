@@ -21,6 +21,10 @@ async function migrate() {
       const sql = await readFile(new URL('./001-schema-state.sql', import.meta.url), 'utf8')
       await db.query(sql)
     }
+    if (await isReady(db, 1)) {
+      const sql = await readFile(new URL('./002-owner.sql', import.meta.url), 'utf8')
+      await db.query(sql)
+    }
     if (!await isReady(db)) throw new Error('Incompatible schema or maintenance')
     await db.query('COMMIT')
   } finally {

@@ -7,6 +7,7 @@ services:
       PORT: 8080
       NITRO_SSL_CERT:
       NITRO_SSL_KEY:
+      BETTER_AUTH_SECRET:
       NUXT_ORIGIN: ${TEST_ORIGIN}
       DATABASE_URL: postgresql://pad:synthetic-private@db/pad
     networks: [default, private]

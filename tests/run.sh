@@ -4,7 +4,8 @@ set -eu
 export COMPOSE_PROJECT_NAME="productivitypad-test-$$"
 export COMPOSE_FILE=tests/compose.yaml
 export TEST_PORT=${TEST_PORT:-43139}
-export TEST_ORIGIN="https://127.0.0.1:$TEST_PORT"
+export TEST_ORIGIN="https://localhost:$TEST_PORT"
+export BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 certs=$(mktemp -d)
 cleanup() {
   rm -f "$certs/cert" "$certs/key"

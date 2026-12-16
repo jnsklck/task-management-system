@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test'
+import { compose, runFixtureSqlAsAdmin } from './fixture.ts'
+
+function provisionOwner() {
+  return compose('run', '--rm', '-T', 'migrate', 'node', 'database/provision-owner.ts')
+}
+
+test('only the privately provisioned Owner can enroll and open the Inbox', async ({ page, context, baseURL }) => {
+  const expiredCode = provisionOwner()
+  expect(provisionOwner).toThrow()
+  const registration = '/api/auth/passkey/generate-register-options'
+  runFixtureSqlAsAdmin(`UPDATE public."user" SET enrollment_expires_at = now() - interval '1 second'`)
+  const expired = await page.request.get(registration, { headers: { 'x-enrollment-code': expiredCode } })
+  expect(expired.status()).toBe(403)
+  const code = provisionOwner()
+  expect((await page.request.get(registration)).status()).toBe(403)
+  const signup = await page.request.post('/api/auth/sign-up/email', {
+    headers: { origin: baseURL! },
+    data: { name: 'Other', email: 'other@example.invalid', password: 'synthetic-only' },
+  })
+  expect(signup.status()).toBe(404)
+
+  const client = await context.newCDPSession(page)
+  await client.send('WebAuthn.enable')
+  await client.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
+      hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
+    },
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Erste Einrichtung' }).click()
+  await page.getByLabel('Einrichtungscode').fill(code)
+  await page.getByRole('button', { name: 'Passkey erstellen' }).click()
+  const inbox = page.getByRole('heading', { name: 'Eingang', exact: true })
+  await expect(inbox).toBeVisible()
+  await page.reload()
+  await expect(inbox).toBeVisible()
+  expect((await (await page.request.get('/api/owner')).json()).id).toBe('owner')
+  const foreign = await page.request.post('/api/auth/sign-out', {
+    headers: { origin: 'https://other.example.invalid' }, data: {},
+  })
+  expect(foreign.status()).toBe(403)
+  expect(provisionOwner).toThrow()
+  const replay = await page.request.get(registration, { headers: { 'x-enrollment-code': code } })
+  expect(replay.status()).toBe(403)
+
+  await test.step('sign-out revokes the existing session and sign-in needs the passkey', async () => {
+    const otherTab = await context.newPage()
+    await otherTab.goto('/')
+    await expect(otherTab.getByRole('heading', { name: 'Eingang', exact: true })).toBeVisible()
+    const cookies = await context.cookies()
+    const signIn = page.getByRole('button', { name: 'Mit Passkey anmelden' })
+    await expect(page.getByRole('button', { name: 'Abmelden' })).toBeVisible()
+    await page.getByRole('button', { name: 'Abmelden' }).click()
+    await expect(signIn).toBeVisible()
+    await expect(inbox).toHaveCount(0)
+    await expect(otherTab.getByRole('button', { name: 'Mit Passkey anmelden' })).toBeVisible()
+    await otherTab.close()
+    await context.addCookies(cookies)
+    expect((await page.request.get('/api/owner')).status()).toBe(401)
+    await page.reload()
+    await signIn.click()
+    await expect(inbox).toBeVisible()
+  })
+
+  await test.step('a secure server session rolls forward 90 days and fails after expiry', async () => {
+    const session = (await context.cookies()).find(cookie => cookie.name.endsWith('.session_token'))
+    expect(session?.secure).toBe(true)
+    expect(session?.httpOnly).toBe(true)
+    expect(Math.abs(session!.expires - Date.now() / 1000 - 90 * 86400)).toBeLessThan(30)
+
+    // Age just the synthetic session. Observe renewal through the public HTTP boundary.
+    runFixtureSqlAsAdmin(`UPDATE public.session SET "expiresAt" = now() + interval '1 minute'`)
+    const renewed = await page.request.get('/api/owner')
+    expect(renewed.status()).toBe(200)
+    expect(renewed.headers()['set-cookie']?.includes('Max-Age=7776000')).toBe(true)
+    expect(renewed.headers()['cache-control']).toContain('no-store')
+    const { expiresAt } = await renewed.json()
+    expect(Math.abs(Date.parse(expiresAt) - Date.now() - 90 * 86400000)).toBeLessThan(30000)
+
+    runFixtureSqlAsAdmin(`UPDATE public.session SET "expiresAt" = now() - interval '1 second'`)
+    expect((await page.request.get('/api/owner')).status()).toBe(401)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Mit Passkey anmelden' })).toBeVisible()
+    await expect(inbox).toHaveCount(0)
+  })
+})
