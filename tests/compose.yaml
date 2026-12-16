@@ -2,12 +2,12 @@ services:
   app:
     image: ${COMPOSE_PROJECT_NAME}:test
     ports:
-      - "127.0.0.1:43139:8080"
+      - "127.0.0.1:${TEST_PORT}:8080"
     environment:
       PORT: 8080
       NITRO_SSL_CERT:
       NITRO_SSL_KEY:
-      NUXT_ORIGIN: https://127.0.0.1:43139
+      NUXT_ORIGIN: ${TEST_ORIGIN}
       DATABASE_URL: postgresql://pad:synthetic-private@db/pad
     networks: [default, private]
 

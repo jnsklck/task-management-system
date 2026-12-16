@@ -3,6 +3,8 @@ set -eu
 
 export COMPOSE_PROJECT_NAME="productivitypad-test-$$"
 export COMPOSE_FILE=tests/compose.yaml
+export TEST_PORT=${TEST_PORT:-43139}
+export TEST_ORIGIN="https://127.0.0.1:$TEST_PORT"
 certs=$(mktemp -d)
 cleanup() {
   rm -f "$certs/cert" "$certs/key"
@@ -22,5 +24,5 @@ docker build -t "$COMPOSE_PROJECT_NAME:test" .
 docker compose pull --policy missing db
 docker compose up -d app
 curl --insecure --retry 10 --retry-all-errors --retry-delay 1 --max-time 3 \
-  --fail --silent --show-error https://127.0.0.1:43139/ >/dev/null
+  --fail --silent --show-error "$TEST_ORIGIN/" >/dev/null
 npx playwright test "$@"

@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: './tests',
   use: {
-    baseURL: 'https://127.0.0.1:43139',
+    baseURL: process.env.TEST_ORIGIN,
     ignoreHTTPSErrors: true,
     locale: 'de-DE',
   },

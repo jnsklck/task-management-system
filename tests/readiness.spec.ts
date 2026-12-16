@@ -14,7 +14,7 @@ function compose(...args: string[]) {
   execFileSync('docker', ['compose', ...args])
 }
 
-function fixture(sql: string) {
+function runFixtureSqlAsAdmin(sql: string) {
   execFileSync('docker', [
     'compose', 'exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'pad', '-v', 'ON_ERROR_STOP=1',
   ], { input: sql })
@@ -24,8 +24,15 @@ test('readiness follows database availability and schema compatibility', async (
   await test.step('missing database and unmigrated database', async () => {
     await expectReadiness(request, 503)
     compose('up', '--wait', 'db')
-    fixture(readFileSync('tests/roles.sql', 'utf8'))
+    runFixtureSqlAsAdmin(readFileSync('tests/roles.sql', 'utf8'))
     await expectReadiness(request, 503)
+  })
+
+  await test.step('refuse to initialize an unknown populated schema', async () => {
+    runFixtureSqlAsAdmin('CREATE TABLE public.existing_data (id integer)')
+    expect(() => compose('run', '--rm', 'migrate')).toThrow()
+    await expectReadiness(request, 503)
+    runFixtureSqlAsAdmin('DROP TABLE public.existing_data')
   })
 
   await test.step('fresh migration and retry', async () => {
@@ -36,14 +43,14 @@ test('readiness follows database availability and schema compatibility', async (
   })
 
   await test.step('maintenance and recovery', async () => {
-    fixture('UPDATE public.schema_state SET maintenance = true')
+    runFixtureSqlAsAdmin('UPDATE public.schema_state SET maintenance = true')
     await expectReadiness(request, 503)
-    fixture('UPDATE public.schema_state SET maintenance = false')
+    runFixtureSqlAsAdmin('UPDATE public.schema_state SET maintenance = false')
     await expectReadiness(request, 200)
   })
 
   await test.step('a newer schema stays fenced across a migration attempt', async () => {
-    fixture('UPDATE public.schema_state SET version = 999')
+    runFixtureSqlAsAdmin('UPDATE public.schema_state SET version = 999')
     await expectReadiness(request, 503)
     expect(() => compose('run', '--rm', 'migrate')).toThrow()
     await expectReadiness(request, 503)
@@ -55,6 +62,12 @@ test('the OpenAPI document describes readiness on the configured HTTPS origin', 
   expect(response.headers()['content-type']).toContain('application/json')
   const spec = await response.json()
   expect(spec.servers).toEqual([{ url: baseURL }])
-  expect(Object.keys(spec.paths['/api/ready'].get.responses)).toEqual(['200', '503'])
+  const responses = spec.paths['/api/ready'].get.responses
+  expect(Object.keys(responses)).toEqual(['200', '503'])
+  for (const [code, status] of [[200, 'ready'], [503, 'unavailable']] as const) {
+    const schema = responses[code].content['application/json'].schema
+    expect(schema.properties.status.const).toBe(status)
+    expect(schema.additionalProperties).toBe(false)
+  }
   expect(JSON.stringify(spec)).not.toContain('synthetic-private')
 })

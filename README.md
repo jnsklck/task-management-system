@@ -6,7 +6,7 @@ The Inbox is an empty shell until Owner access and Action capture land.
 ## Verify from a clean checkout
 
 Use the Node 26 version in `.nvmrc`, npm, Docker with Compose, OpenSSL and curl.
-Start Docker, leave local port 43139 free and run the same checks as GitHub Actions.
+Start Docker, leave local port 43139 free (or set `TEST_PORT`) and run the same checks as GitHub Actions.
 
 ```sh
 npm ci
@@ -41,6 +41,7 @@ Use service variables at runtime and keep database URLs out of build arguments, 
 Provision separate login roles for the migration owner and the unprivileged app role named `pad`.
 Use standard `postgresql://` URLs to the same database over the private network.
 The migration initializes a fresh schema transactionally, grants the app read access to its readiness state and can be repeated on a compatible database.
+If the public schema already contains relations but has no compatible schema marker, initialization fails without changing it.
 A failed pre-deploy command must block rollout.
 Existing data migrations require the [backup and maintenance protocol](docs/adr/0005-pause-writes-for-postgresql-migrations.md) before production use.
 

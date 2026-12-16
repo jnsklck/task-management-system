@@ -13,9 +13,11 @@ async function migrate() {
     await db.query("SET LOCAL statement_timeout = '8s'")
     await db.query("SELECT pg_advisory_xact_lock(hashtext('productivitypad.migrate'))")
 
-    // Only bootstrap an empty database. Never overwrite an unknown version.
-    const { rows } = await db.query("SELECT to_regclass('public.schema_state') AS state")
-    if (!rows[0].state) {
+    // A missing marker in a populated schema must not reset its version or maintenance state.
+    const { rowCount } = await db.query(
+      "SELECT 1 FROM pg_catalog.pg_class WHERE relnamespace = 'public'::regnamespace LIMIT 1",
+    )
+    if (rowCount === 0) {
       const sql = await readFile(new URL('./001-schema-state.sql', import.meta.url), 'utf8')
       await db.query(sql)
     }
