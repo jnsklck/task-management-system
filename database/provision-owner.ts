@@ -1,5 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { Client } from 'pg'
+import { enrollmentHash } from './enrollment.ts'
 import { isReady } from './schema.ts'
 
 async function provisionOwner() {
@@ -18,7 +19,7 @@ async function provisionOwner() {
         enrollment_hash = EXCLUDED.enrollment_hash,
         enrollment_expires_at = EXCLUDED.enrollment_expires_at
       WHERE "user".enrollment_expires_at <= now() AND NOT EXISTS (SELECT FROM public.passkey)
-    `, [createHash('sha256').update(code).digest()])
+    `, [enrollmentHash(code)])
     if (!rowCount) throw new Error('Already provisioned')
     process.stdout.write(code + '\n')
   } finally {

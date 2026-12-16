@@ -25,6 +25,14 @@ test('readiness follows database availability and schema compatibility', async (
     runFixtureSqlAsAdmin('DROP TABLE public.existing_data')
   })
 
+  await test.step('a v1 marker alone cannot authorize migrating an existing data table', async () => {
+    runFixtureSqlAsAdmin('SET ROLE migrator; ' + readFileSync('database/001-schema-state.sql', 'utf8'))
+    runFixtureSqlAsAdmin('CREATE TABLE public.existing_data (id integer)')
+    expect(() => compose('run', '--rm', 'migrate')).toThrow()
+    await expectReadiness(request, 503)
+    runFixtureSqlAsAdmin('DROP TABLE public.existing_data, public.schema_state')
+  })
+
   await test.step('fresh migration and retry', async () => {
     compose('run', '--rm', 'migrate')
     await expectReadiness(request, 200)

@@ -44,7 +44,8 @@ Use service variables at runtime and keep database URLs out of build arguments, 
 Provision separate login roles for the migration owner and the unprivileged app role named `pad`.
 Use standard `postgresql://` URLs to the same database over the private network.
 The migration initializes a fresh schema transactionally, grants the app read access to its readiness state and can be repeated on a compatible database.
-If the public schema already contains relations but has no compatible schema marker, initialization fails without changing it.
+It can also upgrade the version 1 foundation when its only table is the readiness marker.
+It refuses to initialize an unknown populated schema or upgrade version 1 over application data.
 A failed pre-deploy command must block rollout.
 Existing data migrations require the [backup and maintenance protocol](docs/adr/0005-pause-writes-for-postgresql-migrations.md) before production use.
 
@@ -71,7 +72,8 @@ Only a hash of the setup code is stored.
 The code expires after ten minutes and stops working as soon as the first passkey is registered.
 If an unused code expires, repeat the private command for the same Owner.
 It cannot create a second Owner or replace a registered credential.
-Backup passkey enrollment and lost-device recovery are separate launch prerequisites.
+[Backup passkey enrollment and lost-device recovery](https://github.com/jnsklck/task-management-system/issues/41) are separate launch prerequisites.
+That migration must replace the one-passkey-per-Owner constraint with an authenticated backup enrollment path while preserving single-use setup.
 
 The browser holds a secure HTTP-only cookie.
 Authenticated API access renews the PostgreSQL session and cookie for 90 days.

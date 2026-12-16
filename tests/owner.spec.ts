@@ -28,6 +28,7 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
       hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
     },
   })
+  await page.clock.install()
   await page.goto('/')
   await page.getByRole('button', { name: 'Erste Einrichtung' }).click()
   await page.getByLabel('Einrichtungscode').fill(code)
@@ -44,6 +45,17 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
   expect(provisionOwner).toThrow()
   const replay = await page.request.get(registration, { headers: { 'x-enrollment-code': code } })
   expect(replay.status()).toBe(403)
+
+  await test.step('sign-out stays retryable when PostgreSQL cannot revoke the session', async () => {
+    runFixtureSqlAsAdmin('REVOKE DELETE ON public.session FROM pad')
+    try {
+      await page.getByRole('button', { name: 'Abmelden' }).click()
+      await expect(page.getByRole('alert')).toContainText('Abmeldung fehlgeschlagen')
+      expect((await page.request.get('/api/owner')).status()).toBe(200)
+    } finally {
+      runFixtureSqlAsAdmin('GRANT DELETE ON public.session TO pad')
+    }
+  })
 
   await test.step('sign-out revokes the existing session and sign-in needs the passkey', async () => {
     const otherTab = await context.newPage()
@@ -81,6 +93,8 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
 
     runFixtureSqlAsAdmin(`UPDATE public.session SET "expiresAt" = now() - interval '1 second'`)
     expect((await page.request.get('/api/owner')).status()).toBe(401)
+    await page.clock.fastForward(91 * 86400000)
+    await expect(inbox).toHaveCount(0)
     await page.reload()
     await expect(page.getByRole('button', { name: 'Mit Passkey anmelden' })).toBeVisible()
     await expect(inbox).toHaveCount(0)

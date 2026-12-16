@@ -3,32 +3,11 @@ import { passkeyClient } from '@better-auth/passkey/client'
 import { createAuthClient } from 'better-auth/client'
 import { de } from '@nuxt/ui/locale'
 
-const signedIn = ref<boolean>()
+const { signedIn, checkSession, revokeSession } = useOwnerSession()
 const enrolling = ref(false)
 const code = ref('')
 const error = ref('')
 const busy = ref(false)
-
-async function checkSession() {
-  const owner = await $fetch('/api/owner').catch(() => null)
-  signedIn.value = owner?.id === 'owner'
-}
-
-const signOuts = new BroadcastChannel('productivitypad-sign-out')
-signOuts.onmessage = () => { signedIn.value = false }
-
-function recheckWhenVisible() {
-  if (!document.hidden && signedIn.value && !busy.value) checkSession()
-}
-
-onMounted(() => {
-  document.addEventListener('visibilitychange', recheckWhenVisible)
-  checkSession()
-})
-onUnmounted(() => {
-  document.removeEventListener('visibilitychange', recheckWhenVisible)
-  signOuts.close()
-})
 
 async function signIn() {
   busy.value = true
@@ -59,9 +38,7 @@ async function signOut() {
   error.value = ''
   busy.value = true
   try {
-    await $fetch('/api/auth/sign-out', { method: 'POST', body: {} })
-    signedIn.value = false
-    signOuts.postMessage('sign-out')
+    await revokeSession()
   } catch {
     error.value = 'Abmeldung fehlgeschlagen. Versuche es erneut.'
   } finally {
