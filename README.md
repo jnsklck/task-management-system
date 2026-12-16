@@ -59,6 +59,9 @@ For each deployment compare the platform's deployed SHA with the tested commit.
 Set a persistent, randomly generated `BETTER_AUTH_SECRET` (for example from `openssl rand -hex 32`) in the app's private runtime variables.
 Use the final Owner-controlled HTTPS domain from the first enrollment and preserve its Host header at the proxy.
 WebAuthn uses that hostname as its relying party ID.
+The proxy must also replace any client-supplied `X-Real-IP` header with the client's address, because sign-in rate limits count requests per address.
+Confirm this on the deployed origin: more than 100 quick requests to `/api/auth/passkey/generate-authenticate-options`, each with a different forged `X-Real-IP`, must end in HTTP 429.
+Meanwhile the same request from another network must still return HTTP 200.
 
 1. After migration, open a private interactive shell in the image with the migration role's `MIGRATION_DATABASE_URL`.
    Run `node database/provision-owner.ts` once.

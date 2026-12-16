@@ -20,6 +20,8 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
   })
   expect(signup.status()).toBe(404)
 
+  const blocked: string[] = []
+  page.on('console', message => message.text().includes('Content Security Policy') && blocked.push(message.text()))
   const client = await context.newCDPSession(page)
   await client.send('WebAuthn.enable')
   await client.send('WebAuthn.addVirtualAuthenticator', {
@@ -99,4 +101,5 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
     await expect(page.getByRole('button', { name: 'Mit Passkey anmelden' })).toBeVisible()
     await expect(inbox).toHaveCount(0)
   })
+  expect(blocked).toEqual([])
 })

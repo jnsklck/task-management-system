@@ -15,7 +15,11 @@ function createAuth(origin: string) {
     session: { expiresIn: 90 * 86400, updateAge: 0 },
     logger: { disabled: true },
     emailAndPassword: { enabled: false, disableSignUp: true },
-    advanced: { useSecureCookies: true },
+    advanced: {
+      useSecureCookies: true,
+      // Sign-in limits count per address. The proxy must replace any value the client sends.
+      ipAddress: { ipAddressHeaders: ['x-real-ip'] },
+    },
     plugins: [passkey({
       origin,
       rpID: new URL(origin).hostname,

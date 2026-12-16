@@ -5,7 +5,7 @@ export function compose(...args: string[]) {
 }
 
 export function runFixtureSqlAsAdmin(sql: string) {
-  execFileSync('docker', [
-    'compose', 'exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'pad', '-v', 'ON_ERROR_STOP=1',
-  ], { input: sql })
+  return execFileSync('docker', [
+    'compose', 'exec', '-T', 'db', 'psql', '-qAt', '-U', 'postgres', '-d', 'pad', '-v', 'ON_ERROR_STOP=1',
+  ], { input: sql, encoding: 'utf8' }).trim()
 }
