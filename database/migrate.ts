@@ -1,0 +1,33 @@
+import { readFile } from 'node:fs/promises'
+import { Client } from 'pg'
+import { isReady } from './schema.ts'
+
+async function migrate() {
+  const connectionString = process.env.MIGRATION_DATABASE_URL
+  if (!connectionString) throw new Error('Missing migration URL')
+
+  const db = new Client({ connectionString, connectionTimeoutMillis: 5000, query_timeout: 10000 })
+  try {
+    await db.connect()
+    await db.query('BEGIN')
+    await db.query("SET LOCAL statement_timeout = '8s'")
+    await db.query("SELECT pg_advisory_xact_lock(hashtext('productivitypad.migrate'))")
+
+    // Only bootstrap an empty database. Never overwrite an unknown version.
+    const { rows } = await db.query("SELECT to_regclass('public.schema_state') AS state")
+    if (!rows[0].state) {
+      const sql = await readFile(new URL('./001-schema-state.sql', import.meta.url), 'utf8')
+      await db.query(sql)
+    }
+    if (!await isReady(db)) throw new Error('Incompatible schema or maintenance')
+    await db.query('COMMIT')
+  } finally {
+    // Disconnecting also rolls back any uncommitted DDL.
+    await db.end()
+  }
+}
+
+migrate().catch(() => {
+  console.error('{"event":"migration_failed"}')
+  process.exitCode = 1
+})

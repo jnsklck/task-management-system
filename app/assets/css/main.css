@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+:root {
+  --ui-bg: #f7f7f5;
+  --ui-bg-muted: #f0f0ed;
+  --ui-bg-elevated: #fff;
+  --ui-text-highlighted: #1c1c1a;
+}
+
+.dark {
+  --ui-bg: #161615;
+  --ui-bg-muted: #111110;
+  --ui-bg-elevated: #1c1c1b;
+  --ui-text-highlighted: #ededea;
+}
