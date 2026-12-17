@@ -1,6 +1,6 @@
 import { request as httpsRequest } from 'node:https'
 import { expect, test } from '@playwright/test'
-import { runFixtureSqlAsAdmin } from './fixture.ts'
+import { runFixtureSqlAsAdmin, withLockedChallenge } from './fixture.ts'
 
 const challenge = '/api/auth/passkey/generate-authenticate-options'
 
@@ -29,7 +29,28 @@ test('issuing a challenge deletes expired ones', async ({ request }) => {
   runFixtureSqlAsAdmin(`UPDATE public.verification SET "expiresAt" = now() - interval '1 second'
     WHERE value LIKE '%${abandoned}%'`)
   expect((await request.get(challenge)).status()).toBe(200)
-  expect(runFixtureSqlAsAdmin(`SELECT count(*) ${stored}`)).toBe('0')
+  await expect.poll(() => runFixtureSqlAsAdmin(`SELECT count(*) ${stored}`)).toBe('0')
+})
+
+test('a locked expired challenge does not block sign-in and is cleaned up later', async ({ request }) => {
+  const expired = () => runFixtureSqlAsAdmin(`
+    SELECT count(*) FROM public.verification WHERE id = 'locked' AND "expiresAt" < now()
+  `)
+  await withLockedChallenge(async () => {
+    await expect.poll(expired).toBe('1')
+    runFixtureSqlAsAdmin(`
+      INSERT INTO public.verification (id, identifier, value, "expiresAt")
+      VALUES ('unlocked', 'unlocked', 'unlocked', now() - interval '1 minute')
+    `)
+    const response = await request.get(challenge)
+    expect(response.status()).toBe(200)
+    expect((await response.json()).challenge).toBeTruthy()
+    await expect.poll(() => runFixtureSqlAsAdmin(
+      "SELECT count(*) FROM public.verification WHERE id = 'unlocked'",
+    )).toBe('0')
+  })
+  expect((await request.get(challenge)).status()).toBe(200)
+  await expect.poll(expired).toBe('0')
 })
 
 test('one client cannot evade its sign-in limit or use up that of the Owner', async ({ request }) => {

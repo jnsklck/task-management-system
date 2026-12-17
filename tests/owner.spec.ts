@@ -78,6 +78,20 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
     await expect(inbox).toBeVisible()
   })
 
+  await test.step('an empty sign-out POST revokes the session without a Content-Type', async () => {
+    const cookies = await context.cookies()
+    const status = await page.evaluate(async () => {
+      const response = await fetch('/api/auth/sign-out', { method: 'POST' })
+      return response.status
+    })
+    expect(status).toBe(200)
+    await context.addCookies(cookies)
+    expect((await page.request.get('/api/owner')).status()).toBe(401)
+    await page.reload()
+    await page.getByRole('button', { name: 'Mit Passkey anmelden' }).click()
+    await expect(inbox).toBeVisible()
+  })
+
   await test.step('a secure server session rolls forward 90 days and fails after expiry', async () => {
     const session = (await context.cookies()).find(cookie => cookie.name.endsWith('.session_token'))
     expect(session?.secure).toBe(true)

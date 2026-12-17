@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { deleteExpiredChallenges } from '../../../database/challenges'
 import { canEnrollOwner } from '../../../database/enrollment'
 
 const maxBodyBytes = 64 * 1024
@@ -28,7 +29,8 @@ async function readLimitedBody(event: H3Event) {
     }
     chunks.push(chunk)
   }
-  return Buffer.concat(chunks).toString()
+  // A string body would make Request infer text/plain, even for an empty sign-out.
+  return size === 0 ? undefined : Buffer.concat(chunks, size)
 }
 
 export default defineEventHandler(async (event) => {
@@ -53,8 +55,10 @@ export default defineEventHandler(async (event) => {
   }))
   if (!result.ok) return result
   if (event.method === 'GET') {
-    // Better Auth only deletes challenges that come back. Abandoned ones would fill the database.
-    await pool.query('DELETE FROM public.verification WHERE "expiresAt" < now()')
+    // Abandoned challenges need cleanup, but a failure must not discard the new challenge.
+    event.waitUntil(deleteExpiredChallenges(pool).catch(() => {
+      console.error('{"event":"challenge_cleanup_failed"}')
+    }))
     return result
   }
 
