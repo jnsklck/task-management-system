@@ -11,7 +11,7 @@ function createAuth(origin: string) {
     appName: 'ProductivityPad',
     baseURL: origin,
     secret,
-    database: pool,
+    database: ownerDatabase(pool),
     session: { expiresIn: 90 * 86400, updateAge: 0 },
     logger: { disabled: true },
     emailAndPassword: { enabled: false, disableSignUp: true },

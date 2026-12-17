@@ -46,6 +46,13 @@ function sliceFunction(source, name) {
 function guards() {
   const enroll = sliceFunction(readRepo('database/enrollment.ts'), 'canEnrollOwner')
   const provision = sliceFunction(readRepo('database/provision-owner.ts'), 'provisionOwner')
+  const adapter = sliceFunction(readRepo('server/utils/enrollment.ts'), 'ownerDatabase')
+  const lock = provision.indexOf('LOCK TABLE public.passkey IN SHARE MODE')
+  if (lock < 0 || lock > provision.indexOf('INSERT INTO') ||
+      !readRepo('server/utils/auth.ts').includes('database: ownerDatabase(pool)') ||
+      !adapter.includes('db.transaction().execute') || !adapter.includes('.execute(tx)')) {
+    fail('The enrollment model assumes provisioning is serialized with the passkey transaction. Verify the lock and adapter before trusting the model.')
+  }
   const sql = readRepo('database/002-owner.sql')
   const passkey = sql.match(/CREATE TABLE public\.passkey \(([^;]*)\)/s)
   if (!passkey) {
@@ -68,6 +75,8 @@ function guards() {
     RefuseRotateWhenUnexpired: provision.includes('enrollment_expires_at <= now()'),
     EnrollRequiresNoPasskey: enroll.includes('NOT EXISTS (SELECT FROM public.passkey)'),
     EnrollRequiresLiveCode: enroll.includes('enrollment_expires_at > now()'),
+    RecheckHash: adapter.includes('enrollment_hash = ${enrollmentHash(code)}'),
+    RecheckExpiry: adapter.includes('enrollment_expires_at > clock_timestamp()'),
   }
 }
 
@@ -77,6 +86,7 @@ function writeConfig(flags) {
     'CONSTANTS',
     ...Object.entries(flags).map(([name, value]) => `  ${name} = ${value ? 'TRUE' : 'FALSE'}`),
     'INVARIANT AtMostOnePasskey',
+    'PROPERTY NoStaleRegistration',
     'PROPERTY LiveCodeStays',
     'PROPERTY PasskeyBlocksRotation',
     'PROPERTY NoGrantAfterPasskey',
@@ -148,6 +158,7 @@ function tlaJar() {
 const spec = readFileSync(join(here, 'Enrollment.tla'), 'utf8')
 for (const name of [
   'AtMostOnePasskey',
+  'NoStaleRegistration',
   'LiveCodeStays',
   'PasskeyBlocksRotation',
   'NoGrantAfterPasskey',

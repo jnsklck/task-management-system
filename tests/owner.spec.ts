@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { compose, runFixtureSqlAsAdmin } from './fixture.ts'
+import { changeCodeDuringPasskeyInsert, compose, runFixtureSqlAsAdmin } from './fixture.ts'
 
 function provisionOwner() {
   return compose('run', '--rm', '-T', 'migrate', 'node', 'database/provision-owner.ts')
@@ -12,7 +12,7 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
   runFixtureSqlAsAdmin(`UPDATE public."user" SET enrollment_expires_at = now() - interval '1 second'`)
   const expired = await page.request.get(registration, { headers: { 'x-enrollment-code': expiredCode } })
   expect(expired.status()).toBe(403)
-  const code = provisionOwner()
+  const initialCode = provisionOwner()
   expect((await page.request.get(registration)).status()).toBe(403)
   const signup = await page.request.post('/api/auth/sign-up/email', {
     headers: { origin: baseURL! },
@@ -24,7 +24,7 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
   page.on('console', message => message.text().includes('Content Security Policy') && blocked.push(message.text()))
   const client = await context.newCDPSession(page)
   await client.send('WebAuthn.enable')
-  await client.send('WebAuthn.addVirtualAuthenticator', {
+  const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', {
     options: {
       protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
       hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
@@ -33,6 +33,32 @@ test('only the privately provisioned Owner can enroll and open the Inbox', async
   await page.clock.install()
   await page.goto('/')
   await page.getByRole('button', { name: 'Erste Einrichtung' }).click()
+  const verify = '**/api/auth/passkey/verify-registration'
+  async function expectRejectedEnrollment(code: string, change: 'expire' | 'replace') {
+    await page.getByLabel('Einrichtungscode').fill(code)
+    await changeCodeDuringPasskeyInsert(change, async () => {
+      const registration = page.waitForResponse(verify)
+      await page.getByRole('button', { name: 'Passkey erstellen' }).click()
+      expect((await registration).status()).toBe(403)
+    })
+    await expect(page.getByRole('alert')).toContainText('Einrichtung fehlgeschlagen')
+    expect(runFixtureSqlAsAdmin('SELECT count(*) FROM public.passkey')).toBe('0')
+    expect(runFixtureSqlAsAdmin('SELECT count(*) FROM public.session')).toBe('0')
+    await client.send('WebAuthn.clearCredentials', { authenticatorId })
+  }
+
+  await test.step('a replaced code cannot register a passkey even without requesting a session', async () => {
+    await page.route(verify, route => route.continue({
+      postData: JSON.stringify({ ...route.request().postDataJSON(), createSession: false }),
+    }), { times: 1 })
+    await expectRejectedEnrollment(initialCode, 'replace')
+  })
+
+  await test.step('a code expiring during registration leaves no passkey or session', async () => {
+    await expectRejectedEnrollment('replacement', 'expire')
+  })
+
+  const code = provisionOwner()
   await page.getByLabel('Einrichtungscode').fill(code)
   await page.getByRole('button', { name: 'Passkey erstellen' }).click()
   const inbox = page.getByRole('heading', { name: 'Eingang', exact: true })

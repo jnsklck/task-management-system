@@ -21,6 +21,8 @@ services:
 
   db:
     image: postgres:18-bookworm@sha256:d61945156bb80d74caf2b77220d826eca2c1bc4e28fc8d9a4b3b7addd490ad3d
+    tmpfs:
+      - /var/lib/postgresql
     environment:
       POSTGRES_PASSWORD: synthetic-private-admin
       POSTGRES_DB: pad

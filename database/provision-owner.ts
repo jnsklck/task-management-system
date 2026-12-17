@@ -12,15 +12,20 @@ async function provisionOwner() {
     await db.connect()
     if (!await isReady(db)) throw new Error('Database unavailable')
     const code = randomBytes(32).toString('base64url')
+    await db.query('BEGIN')
+    // Take a fresh snapshot after any pending registration has committed or rolled back.
+    await db.query("SET LOCAL lock_timeout = '5s'")
+    await db.query('LOCK TABLE public.passkey IN SHARE MODE')
     const { rowCount } = await db.query(`
       INSERT INTO public."user" (id, name, email, enrollment_hash, enrollment_expires_at)
-      VALUES ('owner', 'Owner', 'owner@example.invalid', $1, now() + interval '10 minutes')
+      VALUES ('owner', 'Owner', 'owner@example.invalid', $1, clock_timestamp() + interval '10 minutes')
       ON CONFLICT (id) DO UPDATE SET
         enrollment_hash = EXCLUDED.enrollment_hash,
         enrollment_expires_at = EXCLUDED.enrollment_expires_at
       WHERE "user".enrollment_expires_at <= now() AND NOT EXISTS (SELECT FROM public.passkey)
     `, [enrollmentHash(code)])
     if (!rowCount) throw new Error('Already provisioned')
+    await db.query('COMMIT')
     process.stdout.write(code + '\n')
   } finally {
     await db.end()
