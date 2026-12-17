@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { compose, runFixtureSqlAsAdmin } from './fixture.ts'
 import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
@@ -8,16 +8,6 @@ async function expectReadiness(request: APIRequestContext, status: 200 | 503) {
   expect(response.headers()['cache-control']).toContain('no-store')
   expect(response.headers()['content-type']).toContain('application/json')
   expect(await response.json()).toEqual({ status: status === 200 ? 'ready' : 'unavailable' })
-}
-
-function compose(...args: string[]) {
-  execFileSync('docker', ['compose', ...args])
-}
-
-function runFixtureSqlAsAdmin(sql: string) {
-  execFileSync('docker', [
-    'compose', 'exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'pad', '-v', 'ON_ERROR_STOP=1',
-  ], { input: sql })
 }
 
 test('readiness follows database availability and schema compatibility', async ({ request }) => {
@@ -35,6 +25,14 @@ test('readiness follows database availability and schema compatibility', async (
     runFixtureSqlAsAdmin('DROP TABLE public.existing_data')
   })
 
+  await test.step('a v1 marker alone cannot authorize migrating an existing data table', async () => {
+    runFixtureSqlAsAdmin('SET ROLE migrator; ' + readFileSync('database/001-schema-state.sql', 'utf8'))
+    runFixtureSqlAsAdmin('CREATE TABLE public.existing_data (id integer)')
+    expect(() => compose('run', '--rm', 'migrate')).toThrow()
+    await expectReadiness(request, 503)
+    runFixtureSqlAsAdmin('DROP TABLE public.existing_data, public.schema_state')
+  })
+
   await test.step('fresh migration and retry', async () => {
     compose('run', '--rm', 'migrate')
     await expectReadiness(request, 200)
@@ -50,10 +48,12 @@ test('readiness follows database availability and schema compatibility', async (
   })
 
   await test.step('a newer schema stays fenced across a migration attempt', async () => {
-    runFixtureSqlAsAdmin('UPDATE public.schema_state SET version = 999')
+    runFixtureSqlAsAdmin('UPDATE public.schema_state SET version = version + 1')
     await expectReadiness(request, 503)
     expect(() => compose('run', '--rm', 'migrate')).toThrow()
     await expectReadiness(request, 503)
+    runFixtureSqlAsAdmin('UPDATE public.schema_state SET version = version - 1')
+    await expectReadiness(request, 200)
   })
 })
 

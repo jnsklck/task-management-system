@@ -14,11 +14,19 @@ async function migrate() {
     await db.query("SELECT pg_advisory_xact_lock(hashtext('productivitypad.migrate'))")
 
     // A missing marker in a populated schema must not reset its version or maintenance state.
-    const { rowCount } = await db.query(
-      "SELECT 1 FROM pg_catalog.pg_class WHERE relnamespace = 'public'::regnamespace LIMIT 1",
-    )
-    if (rowCount === 0) {
+    const { rows } = await db.query<{ relname: string }>(`
+      SELECT relname FROM pg_catalog.pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relkind <> 'i'
+      LIMIT 2
+    `)
+    if (rows.length === 0) {
       const sql = await readFile(new URL('./001-schema-state.sql', import.meta.url), 'utf8')
+      await db.query(sql)
+    }
+    // Version 1 was only a readiness marker. Never bootstrap over application data.
+    const emptyFoundation = rows.length === 0 || (rows.length === 1 && rows[0]?.relname === 'schema_state')
+    if (emptyFoundation && await isReady(db, 1)) {
+      const sql = await readFile(new URL('./002-owner.sql', import.meta.url), 'utf8')
       await db.query(sql)
     }
     if (!await isReady(db)) throw new Error('Incompatible schema or maintenance')
